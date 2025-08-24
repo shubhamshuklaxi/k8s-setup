@@ -1,0 +1,22 @@
+---
+all:
+  children:
+    k8s-master:
+      hosts:
+        k8s-master:
+          ansible_host: 192.168.64.39
+
+
+    k8s-clients:
+      hosts:
+        #k8s-worker1:
+        # ansible_host: 192.168.64.40
+
+        k8s-worker2:
+          ansible_host: 192.168.64.43
+
+        k8s-worker3:
+          ansible_host: 192.168.64.44
+
+            #k8s-client-4:
+            #ansible_host: 192.168.64.36

@@ -1,0 +1,311 @@
+- name: debian os update and upgrade
+  apt:
+    upgrade: yes
+    update_cache: yes
+    force_apt_get: yes
+    cache_valid_time: 36000
+  become: true
+
+- name: Install containerd httpd (state=present is optional)
+  ansible.builtin.apt:
+    name: containerd
+    state: present
+
+- name: Create a directory if it does not exist
+  ansible.builtin.file:
+    path: /etc/containerd
+    state: directory
+    mode: '0755'
+
+- name: Making changes in containerd config file
+  ansible.builtin.shell:
+    cmd: "containerd config default | sudo tee /etc/containerd/config.toml > /dev/null && \ sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml"
+  ignore_errors: yes
+  become: true
+
+- name: Enabling containerd service
+  ansible.builtin.systemd:
+    name: containerd
+    state: started
+    enabled: true
+  become: true
+
+
+- name: Restarting containerd service
+  ansible.builtin.systemd:
+    name: containerd
+    state: restarted
+    enabled: true
+  become: true
+
+- name: updating apt cache
+  ansible.builtin.apt:
+    update_cache: yes
+  become: true
+
+- name: Install dependencies
+  ansible.builtin.apt:
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - curl
+      - gnupg
+      - lsb-release
+    state: present
+  become: true
+
+
+- name: Download Kubernetes APT key
+  ansible.builtin.get_url:
+    url: https://pkgs.k8s.io/core:/stable:/v1.33/deb/Release.key
+    dest: /tmp/kubernetes-apt-key.asc
+    mode: '0644'
+  become: true
+
+- name: Convert APT key to keyring format
+  ansible.builtin.command:
+    cmd: gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg /tmp/kubernetes-apt-key.asc
+    creates: /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+  become: true
+
+
+- name: Clean up temporary key file
+  ansible.builtin.file:
+    path: /tmp/kubernetes-apt-key.asc
+    state: absent
+  become: true
+
+- name: Add Kubernetes APT repository
+  ansible.builtin.apt_repository:
+    repo: "deb [arch=arm64 signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.33/deb/ /"
+    state: present
+  become: true
+
+- name: Update APT cache after adding Kubernetes repository
+  ansible.builtin.apt:
+    update_cache: yes
+  become: true
+- name: Install Kubernetes components
+  ansible.builtin.apt:
+    name:
+      - kubelet
+      - kubeadm
+      - kubectl
+    state: present
+  become: true
+
+- name: Hold Kubernetes packages at current version
+  ansible.builtin.command:
+    cmd: apt-mark hold "{{ item }}"
+  loop:
+    - kubelet
+    - kubeadm
+    - kubectl
+  become: true
+  when: ansible_facts.packages is defined
+
+
+
+
+- name: Load overlay and br_netfilter modules
+  community.general.modprobe:
+    name: "{{ item }}"
+    state: present
+    persistent: present
+  loop:
+    - overlay
+    - br_netfilter
+  become: true
+
+- name: Ensure net.bridge.bridge-nf-call-iptables is enabled
+  ansible.posix.sysctl:
+    name: net.bridge.bridge-nf-call-iptables
+    value: 1
+    state: present
+    reload: yes
+  become: true
+
+- name: Ensure net.ipv4.ip_forward is enabled
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_forward
+    value: 1
+    state: present
+    reload: yes
+  become: true
+
+
+
+- name: Initialize Kubernetes cluster
+  ansible.builtin.command:
+    cmd: kubeadm init --pod-network-cidr=192.168.64.0/24
+    creates: /etc/kubernetes/admin.conf
+  become: true
+- name: Ensure .kube directory exists
+  ansible.builtin.file:
+    path: "{{ ansible_env.HOME }}/.kube"
+    state: directory
+    mode: '0755'
+    owner: "{{ ansible_env.USER }}"
+    group: "{{ ansible_env.USER }}"
+  become: true
+
+- name: Copy admin.conf to kubeconfig location
+  ansible.builtin.copy:
+    src: /etc/kubernetes/admin.conf
+    dest: "{{ ansible_env.HOME }}/.kube/config"
+    owner: "{{ ansible_env.USER }}"
+    group: "{{ ansible_env.USER }}"
+    mode: '0600'
+    remote_src: yes
+  become: true
+
+
+- name: Install Calico CNI plugin
+  ansible.builtin.command:
+    cmd: kubectl apply -f https://docs.projectcalico.org/manifests/calico.yaml
+  become: true
+
+
+
+- name: Print Join Command for k8s-clients
+  shell: kubeadm token create --print-join-command
+  register: command_output
+  become: true
+- debug:
+         var: command_output.stdout_lines
+
+- name: copy the output to a local file
+  copy:
+    content: "{{ command_output.stdout }}"
+    dest: "/home/ubuntu/ansible/k8s-join-command"
+  delegate_to: localhost
+
+- name: Enabling ktl auto-completion
+  shell: echo "source <(kubectl completion bash)" >> /home/ubuntu/.bashrc
+  become: true
+
+
+- name: Source bashrc and run something
+  shell: ". /home/ubuntu/.bashrc && echo 'sourced' "
+
+
+    #- name: Install Kubernetes dependencies
+    #pip:
+    #name:
+    #  - kubernetes
+    #  - PyYAML
+    #  - openshift
+    #state: present
+
+
+    #- name: Ensure metrics-server deployment exists
+    #kubernetes.core.k8s_info:
+    #api_version: apps/v1
+    #kind: Deployment
+    #namespace: kube-system
+    #name: metrics-server
+    #register: ms_info
+    #ignore_errors: yes
+
+
+    #- name: Installing metric server
+    #ansible.builtin.command:
+    #cmd: kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+    #register: command_output
+    #become: true
+    #- debug:
+    #      var: command_output.stdout_lines
+    #ignore_errors: yes
+
+    #- name: Installing metric server
+    #ansible.builtin.command:
+    #cmd: kubectl patch deployment metrics-server -n kube-system --type='json' -p='[{"op":"add","path":"/spec/template/spec/hostNetwork","value":true},{"op":"replace","path":"/spec/template/spec/containers/0/args","value":["--cert-dir=/tmp","--secure-port=4443","--kubelet-preferred-address-types=InternalIP,ExternalIP,Hostname","--kubelet-insecure-tls","--metric-resolution=15s"]},{"op":"replace","path":"/spec/template/spec/containers/0/ports/0/containerPort","value":4443}]'
+    #register: command_output
+    #become: true
+    #- debug:
+    #      var: command_output.stdout_lines
+    #ignore_errors: yes
+
+
+- name: Install python3-pip
+  apt:
+    name: python3-pip
+    state: present
+
+- name: Install python3-venv
+  apt:
+    name: python3-venv
+    state: present
+
+- name: Install kubernetes and pyyaml Python packages
+  pip:
+    name:
+      - kubernetes
+      - pyyaml
+    executable: pip3
+
+
+
+
+- name: Check if metrics-server deployment exists
+  kubernetes.core.k8s_info:
+    api_version: apps/v1
+    kind: Deployment
+    namespace: kube-system
+    name: metrics-server
+  register: ms_info
+  ignore_errors: yes
+
+- name: Install metrics-server if not present
+  ansible.builtin.command:
+    cmd: kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+  when: ms_info.resources | length == 0
+  register: command_output
+  become: true
+
+- name: Patch metrics-server deployment if necessary
+  ansible.builtin.command:
+    cmd: kubectl patch deployment metrics-server -n kube-system --type='json' -p='[{"op":"add","path":"/spec/template/spec/hostNetwork","value":true},{"op":"replace","path":"/spec/template/spec/containers/0/args","value":["--cert-dir=/tmp","--secure-port=4443","--kubelet-preferred-address-types=InternalIP,ExternalIP,Hostname","--kubelet-insecure-tls","--metric-resolution=15s"]},{"op":"replace","path":"/spec/template/spec/containers/0/ports/0/containerPort","value":4443}]'
+  when: ms_info.resources | length > 0
+  register: command_output
+  become: true
+
+- debug:
+    var: command_output.stdout_lines
+  ignore_errors: yes
+
+
+    #- name: Deploy Kubernetes Dashboard
+    #template:
+    #     src: /home/ubuntu/ansible/roles/k8s-master/template/template.j2
+    #     dest: /home/ubuntu/k8s-dashboard.yml
+    #     owner: root
+    #     group: root
+    #     mode: 0644
+    #become: true
+
+
+    #- name: Create kubernetes-dashboard namespace   
+    #ansible.builtin.command:
+    # cmd: kubectl create namespace kubernetes-dashboard
+    #register: command_output
+    #become: true
+    #- debug:
+    #var: command_output.stdout_lines
+
+
+      #- name: Installing k8s dashboard
+      #ansible.builtin.command:
+      #cmd: kubectl apply -f /home/ubuntu/k8s-dashboard.yml
+      #register: command_output
+      #become: true
+      #- debug:
+      #var: command_output.stdout_lines
+
+      #- name: getting token for admin user
+      #ansible.builtin.command:
+      #cmd: kubectl -n kubernetes-dashboard create token kubernetes-dashboard
+      #register: command_output
+      #become: true
+      #- debug:
+      #var: command_output.stdout_lines

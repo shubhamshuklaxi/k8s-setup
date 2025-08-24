@@ -1,0 +1,1 @@
+kubeadm join 192.168.64.39:6443 --token fartum.dcq5ksns7oh5ybdm --discovery-token-ca-cert-hash sha256:84ba9645e76ee7fef721a6ab364c1d39ebe48e5abd6f2a9a83c47a4bba6bbb93 

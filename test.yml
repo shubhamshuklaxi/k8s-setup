@@ -1,0 +1,3 @@
+- name: Debug k8s_dashboard variable
+  debug:
+    var: dashboard_template_file

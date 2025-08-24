@@ -1,0 +1,5 @@
+- name: installing nagios
+  hosts: host
+  roles:          
+     - nagios
+     - fasts

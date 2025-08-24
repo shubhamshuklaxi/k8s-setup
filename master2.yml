@@ -1,0 +1,11 @@
+---
+all:
+  children:
+    k8s-master:
+      hosts:
+        k8s-master-2:
+          ansible_host: 192.168.64.30
+
+        k8s-master-3:
+          ansible_host: 192.168.64.31
+

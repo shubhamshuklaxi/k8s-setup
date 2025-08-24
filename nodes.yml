@@ -1,0 +1,13 @@
+[host1]
+192.168.64.25
+[host2]
+192.168.64.21
+[host3]
+192.168.64.22
+[host4]
+192.168.64.24
+[host:children]
+host1
+host2
+host3
+host4
