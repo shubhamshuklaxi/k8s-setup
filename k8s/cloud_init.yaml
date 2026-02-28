@@ -1,0 +1,3 @@
+#cloud-config
+ssh_authorized_keys:
+  - ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBJ/hHoFXUJD+MKL5N+giEHSf8+8EwOU50+Vx5cP7516qk2wNruB7b4kgJG9GI6Zmf2SxC8EQ2EUA4c7GZhkHmGE= subham.shukla@secretive.PP-DWCYYFW2JG.local
