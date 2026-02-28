@@ -136,7 +136,7 @@
 
 
 - name: Join k8s-clients to the cluster
-  shell: "{{ lookup('file', '/home/ubuntu/ansible/k8s-join-command') }}"
+  shell: "{{ lookup('file', '/Users/subham.shukla/Documents/vms/k8s-join-command') }}"
   register: command_output
 - debug:
          var: command_output.stdout_lines

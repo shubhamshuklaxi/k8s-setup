@@ -177,9 +177,9 @@
 - name: copy the output to a local file
   copy:
     content: "{{ command_output.stdout }}"
-    dest: "/home/ubuntu/ansible/k8s-join-command"
+    dest: "/Users/subham.shukla/Documents/vms/k8s-join-command"
   delegate_to: localhost
-
+  become: false
 - name: Enabling ktl auto-completion
   shell: echo "source <(kubectl completion bash)" >> /home/ubuntu/.bashrc
   become: true
@@ -243,6 +243,7 @@
       - kubernetes
       - pyyaml
     executable: pip3
+    extra_args: --break-system-packages
 
 
 
@@ -271,7 +272,7 @@
   become: true
 
 - debug:
-    var: command_output.stdout_lines
+    var: command_output
   ignore_errors: yes
 
 
